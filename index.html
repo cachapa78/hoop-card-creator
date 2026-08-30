@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoop Card Creator V2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#0d1017;color:#fff}
+.wrap{max-width:1120px;margin:auto;padding:20px}.title{text-align:center;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:1fr 400px;gap:22px}.panel{background:#181c26;border:1px solid #303746;border-radius:18px;padding:18px}
+label{display:block;margin:10px 0 6px;font-weight:700;color:#d5dae4}
+input,select{width:100%;padding:10px;border-radius:9px;border:1px solid #424a5c;background:#0e1118;color:#fff}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats label{font-size:13px}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:800;cursor:pointer;margin:12px 5px 0 0;background:#e9c46a;color:#111}
+button.secondary{background:#303746;color:#fff}
+.note{font-size:12px;color:#9da5b5;margin-top:6px}
+.cardbox{display:flex;justify-content:center}.card{width:340px;height:500px;border-radius:25px;padding:19px;position:relative;overflow:hidden;background:linear-gradient(145deg,#f1ce78,#b97a22 48%,#281b0b);box-shadow:0 18px 45px #0009;color:#17110a}
+.card:after{content:"";position:absolute;inset:8px;border:2px solid #fff9;border-radius:20px;pointer-events:none}
+.top{display:flex;justify-content:space-between;position:relative;z-index:2}.grl{font-size:43px;font-weight:900;line-height:.9}.pos{font-size:19px;font-weight:900;margin-top:6px}.ball{font-size:28px}
+.photo{height:218px;margin:8px auto;border-radius:15px;overflow:hidden;background:#6668;display:flex;align-items:center;justify-content:center;font-size:60px}.photo img{width:100%;height:100%;object-fit:cover;display:none}
+.name{text-align:center;font-size:26px;font-weight:900}.role{text-align:center;font-size:13px;font-weight:800;margin:4px 0 10px}
+.cardstats{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:13px;font-weight:800}.cardstats div{display:flex;justify-content:space-between;background:#fff4;padding:5px 7px;border-radius:6px}.play{text-align:center;margin-top:10px;font-size:10px;font-weight:800}
+.crop{display:none;margin-top:12px;padding:12px;background:#10131b;border-radius:12px}.crop canvas{width:100%;max-height:280px;object-fit:contain;background:#222;border-radius:8px}.sliders{display:grid;grid-template-columns:1fr 1fr;gap:8px}.slider{font-size:12px}.slider input{padding:0}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.cardbox{order:-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1 class="title">🏀 HOOP CARD CREATOR — V2</h1>
+<div class="grid">
+<section class="panel">
+<label>Nombre</label><input id="name" placeholder="Ej: Luis Rojas">
+<label>Posición</label><select id="pos"><option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option></select>
+<label>Arquetipo</label><select id="role"><option>Tirador de 3</option><option>Tirador de media</option><option>Penetrador</option><option>Creador de juego</option><option>Defensor</option><option>Rebotero</option><option>Two-Way</option></select>
+<label>Foto del jugador</label><input id="photo" type="file" accept="image/*">
+<div class="crop" id="cropBox">
+<canvas id="cropCanvas" width="500" height="360"></canvas>
+<div class="sliders">
+<div class="slider">Zoom<input id="zoom" type="range" min="0.5" max="3" step=".01" value="1"></div>
+<div class="slider">Horizontal<input id="panX" type="range" min="-300" max="300" value="0"></div>
+<div class="slider">Vertical<input id="panY" type="range" min="-300" max="300" value="0"></div>
+</div>
+<button onclick="applyCrop()">Aplicar recorte</button>
+</div>
+<p class="note">Sube una foto y ajusta zoom/posición para decidir qué parte aparece en la carta.</p>
+
+<label>Estadísticas</label>
+<div class="stats" id="stats"></div>
+
+<label>PlayStyles (Ctrl/Cmd para varios)</label>
+<select id="plays" multiple size="7">
+<option>Tirador</option><option>Catch & Shoot</option><option>Clutch</option><option>Handles</option><option>Pick & Roll</option><option>Perimeter Defender</option><option>Slasher</option><option>Playmaker</option><option>Fast Break</option><option>Lockdown</option>
+</select>
+<div>
+<button onclick="downloadCard()">⬇️ Descargar carta</button>
+<button class="secondary" onclick="resetCard()">Nueva carta</button>
+</div>
+</section>
+
+<section class="cardbox">
+<div class="card" id="card">
+<div class="top"><div><div class="grl" id="grl">B</div><div class="pos" id="cpos">PG</div></div><div class="ball">🏀</div></div>
+<div class="photo"><span id="placeholder">📸</span><img id="img"></div>
+<div class="name" id="cname">TU JUGADOR</div>
+<div class="role" id="crole">Tirador de 3</div>
+<div class="cardstats" id="cardstats"></div>
+<div class="play" id="cplays">PlayStyles: —</div>
+</div>
+</section>
+</div></div>
+
+<script>
+const ranks=['F-','F','F+','E-','E','E+','D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+','S'];
+const points=Object.fromEntries(ranks.map((r,i)=>[r, i]));
+const names=['Velocidad','Pase','Finalización','Tiro de 3','Manejo','Defensa','Físico'];
+const statsBox=document.getElementById('stats');
+names.forEach(n=>{let d=document.createElement('div');d.innerHTML='<label>'+n+'</label><select class="s">'+ranks.map(r=>'<option>'+r+'</option>').join('')+'</select>';statsBox.appendChild(d)});
+const els=[...document.querySelectorAll('.s')];
+let image=new Image(), sourceLoaded=false, cropApplied=false;
+
+function update(){
+ document.getElementById('cname').textContent=document.getElementById('name').value||'TU JUGADOR';
+ document.getElementById('cpos').textContent=document.getElementById('pos').value;
+ document.getElementById('crole').textContent=document.getElementById('role').value;
+ const avg=Math.round(els.reduce((a,x)=>a+points[x.value],0)/els.length);
+ document.getElementById('grl').textContent=ranks[avg];
+ document.getElementById('cardstats').innerHTML=names.map((n,i)=>'<div><span>'+n+'</span><b>'+els[i].value+'</b></div>').join('');
+ const p=[...document.getElementById('plays').selectedOptions].map(x=>x.value);
+ document.getElementById('cplays').textContent='PlayStyles: '+(p.length?p.join(' • '):'—');
+}
+document.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',update));
+
+document.getElementById('photo').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ image.onload=()=>{sourceLoaded=true;document.getElementById('cropBox').style.display='block';drawCrop()};
+ image.src=URL.createObjectURL(f);
+});
+['zoom','panX','panY'].forEach(id=>document.getElementById(id).addEventListener('input',drawCrop));
+
+function drawCrop(){
+ if(!sourceLoaded)return;
+ const c=document.getElementById('cropCanvas'),ctx=c.getContext('2d');
+ ctx.clearRect(0,0,c.width,c.height);
+ const z=+zoom.value;
+ const scale=Math.max(c.width/image.width,c.height/image.height)*z;
+ const w=image.width*scale,h=image.height*scale;
+ const x=(c.width-w)/2 + +panX.value, y=(c.height-h)/2 + +panY.value;
+ ctx.drawImage(image,x,y,w,h);
+}
+function applyCrop(){
+ const c=document.getElementById('cropCanvas');
+ document.getElementById('img').src=c.toDataURL('image/png');
+ document.getElementById('img').style.display='block';
+ document.getElementById('placeholder').style.display='none';
+ cropApplied=true;
+}
+function resetCard(){location.reload()}
+
+async function downloadCard(){
+ update();
+ const scale=3, w=340*scale,h=500*scale;
+ const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');
+ ctx.scale(scale,scale);
+ const grad=ctx.createLinearGradient(0,0,340,500);grad.addColorStop(0,'#f1ce78');grad.addColorStop(.48,'#b97a22');grad.addColorStop(1,'#281b0b');
+ ctx.fillStyle=grad;roundRect(ctx,0,0,340,500,25);ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;roundRect(ctx,8,8,324,484,20);ctx.stroke();
+ ctx.fillStyle='#17110a';ctx.font='900 43px Arial';ctx.fillText(document.getElementById('grl').textContent,20,55);
+ ctx.font='900 19px Arial';ctx.fillText(document.getElementById('cpos').textContent,20,78);
+ ctx.font='28px Arial';ctx.fillText('🏀',285,48);
+ const im=document.getElementById('img');
+ if(im.style.display==='block'){ctx.save();roundRect(ctx,20,88,300,218,15);ctx.clip();ctx.drawImage(im,20,88,300,218);ctx.restore();}
+ else {ctx.fillStyle='rgba(100,100,100,.5)';roundRect(ctx,20,88,300,218,15);ctx.fill();ctx.fillStyle='#17110a';ctx.font='60px Arial';ctx.fillText('📸',143,205);}
+ ctx.fillStyle='#17110a';ctx.textAlign='center';ctx.font='900 26px Arial';ctx.fillText(document.getElementById('cname').textContent,170,340);
+ ctx.font='800 13px Arial';ctx.fillText(document.getElementById('crole').textContent,170,360);
+ ctx.textAlign='left';ctx.font='800 13px Arial';
+ const values=els.map(x=>x.value);
+ names.forEach((n,i)=>{let col=i%2,row=Math.floor(i/2);let x=20+col*150,y=375+row*28;ctx.fillStyle='rgba(255,255,255,.2)';roundRect(ctx,x,y-16,142,23,6);ctx.fill();ctx.fillStyle='#17110a';ctx.fillText(n, x+7,y);ctx.textAlign='right';ctx.fillText(values[i],x+135,y);ctx.textAlign='left'});
+ ctx.font='800 10px Arial';ctx.textAlign='center';ctx.fillText(document.getElementById('cplays').textContent,170,480);
+ const a=document.createElement('a');a.download='hoop-card-'+(document.getElementById('cname').textContent||'jugador')+'.png';a.href=c.toDataURL('image/png');a.click();
+}
+function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+update();
+</script>
+</body></html>
